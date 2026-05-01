@@ -1,0 +1,1432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Merge Sort — Deep Dive</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --card: #16161f;
+    --border: #2a2a3a;
+    --accent: #00e5ff;
+    --accent2: #ff6b35;
+    --accent3: #a78bfa;
+    --green: #22d3a0;
+    --text: #e8e8f0;
+    --muted: #666680;
+    --code-bg: #0d0d14;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 40px 40px;
+    opacity: 0.3;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 24px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* HERO */
+  .hero {
+    text-align: center;
+    padding: 80px 0 60px;
+    position: relative;
+  }
+
+  .hero-tag {
+    display: inline-block;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    padding: 6px 16px;
+    margin-bottom: 28px;
+    text-transform: uppercase;
+  }
+
+  .hero h1 {
+    font-size: clamp(52px, 8vw, 96px);
+    font-weight: 800;
+    line-height: 0.95;
+    letter-spacing: -3px;
+    background: linear-gradient(135deg, #fff 0%, var(--accent) 50%, var(--accent3) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 20px;
+  }
+
+  .hero-sub {
+    font-size: 16px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 1px;
+  }
+
+  .hero-stats {
+    display: flex;
+    justify-content: center;
+    gap: 48px;
+    margin-top: 48px;
+    flex-wrap: wrap;
+  }
+
+  .stat {
+    text-align: center;
+  }
+
+  .stat-val {
+    font-size: 28px;
+    font-weight: 800;
+    color: var(--accent);
+    font-family: 'Space Mono', monospace;
+  }
+
+  .stat-label {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  /* SECTION */
+  .section {
+    margin: 64px 0;
+  }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+
+  .section-num {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--accent2);
+    letter-spacing: 2px;
+    min-width: 32px;
+  }
+
+  .section-title {
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -1px;
+  }
+
+  .section-line {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, var(--border), transparent);
+  }
+
+  /* EXAMPLE CARD */
+  .example-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    margin-bottom: 24px;
+    overflow: hidden;
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 0.5s ease, transform 0.5s ease, border-color 0.3s;
+  }
+
+  .example-card.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .example-card:hover {
+    border-color: var(--accent);
+  }
+
+  .example-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 24px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .example-num {
+    width: 32px;
+    height: 32px;
+    background: var(--accent);
+    color: #000;
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .example-title {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+    flex: 1;
+  }
+
+  .example-arr {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .toggle-icon {
+    color: var(--muted);
+    font-size: 18px;
+    transition: transform 0.3s;
+  }
+
+  .example-card.open .toggle-icon {
+    transform: rotate(180deg);
+  }
+
+  .example-body {
+    display: none;
+    padding: 24px;
+  }
+
+  .example-card.open .example-body {
+    display: block;
+  }
+
+  /* STEP VISUALIZATION */
+  .steps-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .step {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+  }
+
+  .step-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--accent2);
+    letter-spacing: 1px;
+    min-width: 56px;
+    padding-top: 10px;
+    text-transform: uppercase;
+  }
+
+  .step-content {
+    flex: 1;
+  }
+
+  .step-desc {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 8px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .arr-visual {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+  }
+
+  .arr-visual.groups {
+    gap: 16px;
+  }
+
+  .group {
+    display: flex;
+    gap: 4px;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    position: relative;
+  }
+
+  .group::before {
+    content: attr(data-label);
+    position: absolute;
+    top: -18px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .box {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    border-radius: 2px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    transition: all 0.3s;
+  }
+
+  .box.split { border-color: var(--accent2); color: var(--accent2); }
+  .box.merge { border-color: var(--accent); color: var(--accent); background: rgba(0,229,255,0.08); }
+  .box.sorted { border-color: var(--green); color: var(--green); background: rgba(34,211,160,0.08); }
+  .box.compare { border-color: var(--accent3); color: var(--accent3); background: rgba(167,139,250,0.12); }
+
+  .arrow {
+    color: var(--muted);
+    font-size: 18px;
+    line-height: 36px;
+    margin: 0 4px;
+  }
+
+  .phase-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 20px 0;
+  }
+
+  .phase-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .phase-label.split { color: var(--accent2); }
+  .phase-label.merge { color: var(--accent); }
+
+  .phase-line {
+    flex: 1;
+    height: 1px;
+  }
+
+  .phase-line.split { background: var(--accent2); opacity: 0.3; }
+  .phase-line.merge { background: var(--accent); opacity: 0.3; }
+
+  /* MAIN LOGIC SECTION */
+  .logic-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  @media (max-width: 700px) {
+    .logic-grid { grid-template-columns: 1fr; }
+  }
+
+  .logic-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 20px;
+    border-radius: 2px;
+  }
+
+  .logic-card h3 {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 12px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .logic-card p, .logic-card li {
+    font-size: 14px;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+
+  .logic-card ul { padding-left: 16px; }
+  .logic-card li { margin-bottom: 4px; }
+
+  .complexity-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    margin-top: 8px;
+  }
+
+  .complexity-table th {
+    text-align: left;
+    color: var(--accent2);
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .complexity-table td {
+    padding: 8px 12px;
+    color: var(--muted);
+    border-bottom: 1px solid rgba(42,42,58,0.5);
+  }
+
+  .complexity-table td:last-child { color: var(--green); }
+
+  /* PSEUDOCODE */
+  .pseudo {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent3);
+    padding: 20px 24px;
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    line-height: 2;
+    color: var(--muted);
+    border-radius: 2px;
+    margin: 16px 0;
+    overflow-x: auto;
+  }
+
+  .pseudo .kw { color: var(--accent3); }
+  .pseudo .fn { color: var(--accent); }
+  .pseudo .cm { color: #444460; font-style: italic; }
+  .pseudo .num { color: var(--accent2); }
+
+  /* CODE SECTION */
+  .code-tabs {
+    display: flex;
+    gap: 0;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 0;
+  }
+
+  .tab-btn {
+    padding: 12px 24px;
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+    letter-spacing: 1px;
+  }
+
+  .tab-btn.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  .code-block {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-top: none;
+    padding: 24px;
+    font-family: 'Space Mono', monospace;
+    font-size: 12.5px;
+    line-height: 1.9;
+    color: #8888aa;
+    overflow-x: auto;
+    display: none;
+    position: relative;
+    border-radius: 0 0 2px 2px;
+  }
+
+  .code-block.active { display: block; }
+
+  .code-block .c-kw { color: #c792ea; }
+  .code-block .c-fn { color: var(--accent); }
+  .code-block .c-type { color: #ffcb6b; }
+  .code-block .c-num { color: var(--accent2); }
+  .code-block .c-cm { color: #444466; font-style: italic; }
+  .code-block .c-pp { color: var(--accent2); }
+  .code-block .c-str { color: var(--green); }
+
+  .copy-btn {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    padding: 6px 12px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: all 0.2s;
+    border-radius: 2px;
+  }
+
+  .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .code-wrapper {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  /* COMPARE TABLE */
+  .compare-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    margin-top: 24px;
+  }
+
+  .compare-table th {
+    padding: 12px 20px;
+    background: var(--surface);
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-family: 'Space Mono', monospace;
+    border: 1px solid var(--border);
+  }
+
+  .compare-table td {
+    padding: 12px 20px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+  }
+
+  .compare-table tr:hover td { background: rgba(0,229,255,0.03); }
+
+  /* FOOTER */
+  .footer {
+    text-align: center;
+    padding: 48px 0;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    border-top: 1px solid var(--border);
+    margin-top: 80px;
+  }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* NAV */
+  .nav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(10,10,15,0.9);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 0;
+  }
+
+  .nav-inner {
+    display: flex;
+    align-items: center;
+    gap: 32px;
+    overflow-x: auto;
+    padding: 0 24px;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+
+  .nav-brand {
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--accent);
+    letter-spacing: -0.5px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .nav-link {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    text-decoration: none;
+    letter-spacing: 1px;
+    white-space: nowrap;
+    transition: color 0.2s;
+  }
+
+  .nav-link:hover { color: var(--accent); }
+
+  .badge {
+    display: inline-block;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 2px;
+    margin-left: 8px;
+  }
+
+  .badge.green { background: rgba(34,211,160,0.15); color: var(--green); }
+  .badge.orange { background: rgba(255,107,53,0.15); color: var(--accent2); }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-inner">
+    <div class="nav-brand">MERGE SORT</div>
+    <a href="#examples" class="nav-link">EXAMPLES</a>
+    <a href="#logic" class="nav-link">MAIN LOGIC</a>
+    <a href="#codes" class="nav-link">C CODES</a>
+  </div>
+</nav>
+
+<div class="container">
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="hero-tag">Divide &amp; Conquer Algorithm</div>
+    <h1>MERGE<br>SORT</h1>
+    <p class="hero-sub">// Split → Sort → Merge</p>
+    <div class="hero-stats">
+      <div class="stat">
+        <div class="stat-val">O(n log n)</div>
+        <div class="stat-label">Time Complexity</div>
+      </div>
+      <div class="stat">
+        <div class="stat-val">O(n)</div>
+        <div class="stat-label">Space Complexity</div>
+      </div>
+      <div class="stat">
+        <div class="stat-val">Stable</div>
+        <div class="stat-label">Sort Type</div>
+      </div>
+      <div class="stat">
+        <div class="stat-val">1945</div>
+        <div class="stat-label">Von Neumann</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- EXAMPLES -->
+  <div class="section" id="examples">
+    <div class="section-header">
+      <div class="section-num">01</div>
+      <div class="section-title">Step-by-Step Examples</div>
+      <div class="section-line"></div>
+    </div>
+
+    <!-- EXAMPLE 1 -->
+    <div class="example-card open" id="ex1">
+      <div class="example-header" onclick="toggleEx('ex1')">
+        <div class="example-num">01</div>
+        <div class="example-title">Basic 4-element array</div>
+        <div class="example-arr">[38, 27, 43, 3]</div>
+        <div class="toggle-icon">▼</div>
+      </div>
+      <div class="example-body">
+        <div class="phase-divider"><div class="phase-line split"></div><div class="phase-label split">— SPLIT PHASE —</div><div class="phase-line split"></div></div>
+        <div class="steps-list">
+          <div class="step">
+            <div class="step-label">Step 1</div>
+            <div class="step-content">
+              <div class="step-desc">Start with original array</div>
+              <div class="arr-visual">
+                <div class="box">38</div><div class="box">27</div><div class="box">43</div><div class="box">3</div>
+              </div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-label">Step 2</div>
+            <div class="step-content">
+              <div class="step-desc">Split into two halves</div>
+              <div class="arr-visual groups" style="margin-top:20px">
+                <div class="group" data-label="Left Half"><div class="box split">38</div><div class="box split">27</div></div>
+                <div class="group" data-label="Right Half"><div class="box split">43</div><div class="box split">3</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-label">Step 3</div>
+            <div class="step-content">
+              <div class="step-desc">Split each half again → single elements</div>
+              <div class="arr-visual groups" style="margin-top:20px">
+                <div class="group" data-label="[38]"><div class="box split">38</div></div>
+                <div class="group" data-label="[27]"><div class="box split">27</div></div>
+                <div class="group" data-label="[43]"><div class="box split">43</div></div>
+                <div class="group" data-label="[3]"><div class="box split">3</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="phase-divider" style="margin-top:28px"><div class="phase-line merge"></div><div class="phase-label merge">— MERGE PHASE —</div><div class="phase-line merge"></div></div>
+        <div class="steps-list">
+          <div class="step">
+            <div class="step-label">Step 4</div>
+            <div class="step-content">
+              <div class="step-desc">Merge [38] and [27] → compare, sort and combine</div>
+              <div class="arr-visual groups" style="margin-top:20px">
+                <div class="group" data-label="Merged"><div class="box merge">27</div><div class="box merge">38</div></div>
+                <div class="group" data-label="Still separate"><div class="box">43</div><div class="box">3</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-label">Step 5</div>
+            <div class="step-content">
+              <div class="step-desc">Merge [43] and [3] → compare, sort and combine</div>
+              <div class="arr-visual groups" style="margin-top:20px">
+                <div class="group" data-label="[27,38]"><div class="box merge">27</div><div class="box merge">38</div></div>
+                <div class="group" data-label="[3,43]"><div class="box merge">3</div><div class="box merge">43</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-label">Step 6</div>
+            <div class="step-content">
+              <div class="step-desc">Final merge → sorted!</div>
+              <div class="arr-visual">
+                <div class="box sorted">3</div><div class="box sorted">27</div><div class="box sorted">38</div><div class="box sorted">43</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- EXAMPLE 2 -->
+    <div class="example-card" id="ex2">
+      <div class="example-header" onclick="toggleEx('ex2')">
+        <div class="example-num" style="background:var(--accent2)">02</div>
+        <div class="example-title">Already partially sorted</div>
+        <div class="example-arr">[1, 5, 3, 8]</div>
+        <div class="toggle-icon">▼</div>
+      </div>
+      <div class="example-body">
+        <div class="phase-divider"><div class="phase-line split"></div><div class="phase-label split">— SPLIT PHASE —</div><div class="phase-line split"></div></div>
+        <div class="steps-list">
+          <div class="step">
+            <div class="step-label">Step 1</div>
+            <div class="step-content">
+              <div class="step-desc">Original array</div>
+              <div class="arr-visual"><div class="box">1</div><div class="box">5</div><div class="box">3</div><div class="box">8</div></div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-label">Step 2</div>
+            <div class="step-content">
+              <div class="step-desc">Split into halves</div>
+              <div class="arr-visual groups" style="margin-top:20px">
+                <div class="group" data-label="Left"><div class="box split">1</div><div class="box split">5</div></div>
+                <div class="group" data-label="Right"><div class="box split">3</div><div class="box split">8</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-label">Step 3</div>
+            <div class="step-content">
+              <div class="step-desc">Split into single elements</div>
+              <div class="arr-visual groups" style="margin-top:20px">
+                <div class="group" data-label="[1]"><div class="box split">1</div></div>
+                <div class="group" data-label="[5]"><div class="box split">5</div></div>
+                <div class="group" data-label="[3]"><div class="box split">3</div></div>
+                <div class="group" data-label="[8]"><div class="box split">8</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="phase-divider" style="margin-top:28px"><div class="phase-line merge"></div><div class="phase-label merge">— MERGE PHASE —</div><div class="phase-line merge"></div></div>
+        <div class="steps-list">
+          <div class="step">
+            <div class="step-label">Step 4</div>
+            <div class="step-content">
+              <div class="step-desc">Merge [1] + [5] → 1 &lt; 5, so [1, 5] ✓ (already in order)</div>
+              <div class="arr-visual groups" style="margin-top:20px">
+                <div class="group" data-label="[1, 5]"><div class="box merge">1</div><div class="box merge">5</div></div>
+                <div class="group" data-label="[3, 8]"><div class="box">3</div><div class="box">8</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-label">Step 5</div>
+            <div class="step-content">
+              <div class="step-desc">Merge [3] + [8] → 3 &lt; 8, so [3, 8] ✓ (already in order)</div>
+              <div class="arr-visual groups" style="margin-top:20px">
+                <div class="group" data-label="[1, 5]"><div class="box merge">1</div><div class="box merge">5</div></div>
+                <div class="group" data-label="[3, 8]"><div class="box merge">3</div><div class="box merge">8</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-label">Step 6</div>
+            <div class="step-content">
+              <div class="step-desc">Final merge: compare 1 vs 3 → 1, then 3 vs 5 → 3, then 5, then 8</div>
+              <div class="arr-visual"><div class="box sorted">1</div><div class="box sorted">3</div><div class="box sorted">5</div><div class="box sorted">8</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- EXAMPLE 3 -->
+    <div class="example-card" id="ex3">
+      <div class="example-header" onclick="toggleEx('ex3')">
+        <div class="example-num" style="background:var(--accent3)">03</div>
+        <div class="example-title">Reverse sorted (worst visual case)</div>
+        <div class="example-arr">[9, 7, 5, 3, 1]</div>
+        <div class="toggle-icon">▼</div>
+      </div>
+      <div class="example-body">
+        <div class="phase-divider"><div class="phase-line split"></div><div class="phase-label split">— SPLIT PHASE —</div><div class="phase-line split"></div></div>
+        <div class="steps-list">
+          <div class="step">
+            <div class="step-label">Step 1</div>
+            <div class="step-content">
+              <div class="step-desc">Original reverse-sorted array</div>
+              <div class="arr-visual"><div class="box">9</div><div class="box">7</div><div class="box">5</div><div class="box">3</div><div class="box">1</div></div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-label">Step 2</div>
+            <div class="step-content">
+              <div class="step-desc">Split: left [9,7] | mid [5] | right [3,1]</div>
+              <div class="arr-visual groups" style="margin-top:20px">
+                <div class="group" data-label="Left [9,7]"><div class="box split">9</div><div class="box split">7</div></div>
+                <div class="group" data-label="Mid [5]"><div class="box split">5</div></div>
+                <div class="group" data-label="Right [3,1]"><div class="box split">3</div><div class="box split">1</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-label">Step 3</div>
+            <div class="step-content">
+              <div class="step-desc">All single elements</div>
+              <div class="arr-visual groups" style="margin-top:20px">
+                <div class="group" data-label="[9]"><div class="box split">9</div></div>
+                <div class="group" data-label="[7]"><div class="box split">7</div></div>
+                <div class="group" data-label="[5]"><div class="box split">5</div></div>
+                <div class="group" data-label="[3]"><div class="box split">3</div></div>
+                <div class="group" data-label="[1]"><div class="box split">1</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="phase-divider" style="margin-top:28px"><div class="phase-line merge"></div><div class="phase-label merge">— MERGE PHASE —</div><div class="phase-line merge"></div></div>
+        <div class="steps-list">
+          <div class="step">
+            <div class="step-label">Step 4</div>
+            <div class="step-content">
+              <div class="step-desc">Merge [9]+[7] → 7 &lt; 9, place 7 first → [7, 9]</div>
+              <div class="arr-visual groups" style="margin-top:20px">
+                <div class="group" data-label="[7,9]"><div class="box merge">7</div><div class="box merge">9</div></div>
+                <div class="group" data-label="[5]"><div class="box">5</div></div>
+                <div class="group" data-label="[3]"><div class="box">3</div></div>
+                <div class="group" data-label="[1]"><div class="box">1</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-label">Step 5</div>
+            <div class="step-content">
+              <div class="step-desc">Merge [3]+[1] → [1, 3] | Merge [7,9]+[5] → [5, 7, 9]</div>
+              <div class="arr-visual groups" style="margin-top:20px">
+                <div class="group" data-label="[5,7,9]"><div class="box merge">5</div><div class="box merge">7</div><div class="box merge">9</div></div>
+                <div class="group" data-label="[1,3]"><div class="box merge">1</div><div class="box merge">3</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-label">Step 6</div>
+            <div class="step-content">
+              <div class="step-desc">Final merge [5,7,9] + [1,3] → sorted!</div>
+              <div class="arr-visual"><div class="box sorted">1</div><div class="box sorted">3</div><div class="box sorted">5</div><div class="box sorted">7</div><div class="box sorted">9</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- EXAMPLE 4 -->
+    <div class="example-card" id="ex4">
+      <div class="example-header" onclick="toggleEx('ex4')">
+        <div class="example-num" style="background:var(--green); color:#000">04</div>
+        <div class="example-title">Duplicates present</div>
+        <div class="example-arr">[4, 2, 4, 1, 2]</div>
+        <div class="toggle-icon">▼</div>
+      </div>
+      <div class="example-body">
+        <div class="phase-divider"><div class="phase-line split"></div><div class="phase-label split">— SPLIT PHASE —</div><div class="phase-line split"></div></div>
+        <div class="steps-list">
+          <div class="step">
+            <div class="step-label">Step 1</div>
+            <div class="step-content">
+              <div class="step-desc">Array with duplicates — 4 and 2 appear twice</div>
+              <div class="arr-visual"><div class="box">4</div><div class="box">2</div><div class="box">4</div><div class="box">1</div><div class="box">2</div></div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-label">Step 2</div>
+            <div class="step-content">
+              <div class="step-desc">Split recursively into singles</div>
+              <div class="arr-visual groups" style="margin-top:20px">
+                <div class="group" data-label="[4]"><div class="box split">4</div></div>
+                <div class="group" data-label="[2]"><div class="box split">2</div></div>
+                <div class="group" data-label="[4]"><div class="box split">4</div></div>
+                <div class="group" data-label="[1]"><div class="box split">1</div></div>
+                <div class="group" data-label="[2]"><div class="box split">2</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="phase-divider" style="margin-top:28px"><div class="phase-line merge"></div><div class="phase-label merge">— MERGE PHASE —</div><div class="phase-line merge"></div></div>
+        <div class="steps-list">
+          <div class="step">
+            <div class="step-label">Step 3</div>
+            <div class="step-content">
+              <div class="step-desc">Merge pairs: [4]+[2]→[2,4] and [4]+[1]→[1,4]</div>
+              <div class="arr-visual groups" style="margin-top:20px">
+                <div class="group" data-label="[2,4]"><div class="box merge">2</div><div class="box merge">4</div></div>
+                <div class="group" data-label="[1,4]"><div class="box merge">1</div><div class="box merge">4</div></div>
+                <div class="group" data-label="[2]"><div class="box">2</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-label">Step 4</div>
+            <div class="step-content">
+              <div class="step-desc">Merge [2,4]+[1,4] → [1,2,4,4] | still have [2]</div>
+              <div class="arr-visual groups" style="margin-top:20px">
+                <div class="group" data-label="[1,2,4,4]"><div class="box merge">1</div><div class="box merge">2</div><div class="box merge">4</div><div class="box merge">4</div></div>
+                <div class="group" data-label="[2]"><div class="box">2</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-label">Step 5</div>
+            <div class="step-content">
+              <div class="step-desc">Final merge — duplicates handled correctly (stable sort!)</div>
+              <div class="arr-visual"><div class="box sorted">1</div><div class="box sorted">2</div><div class="box sorted">2</div><div class="box sorted">4</div><div class="box sorted">4</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- EXAMPLE 5 -->
+    <div class="example-card" id="ex5">
+      <div class="example-header" onclick="toggleEx('ex5')">
+        <div class="example-num" style="background:#ff4081">05</div>
+        <div class="example-title">Large 8-element array</div>
+        <div class="example-arr">[12, 31, 25, 8, 32, 17, 40, 42]</div>
+        <div class="toggle-icon">▼</div>
+      </div>
+      <div class="example-body">
+        <div class="phase-divider"><div class="phase-line split"></div><div class="phase-label split">— SPLIT PHASE —</div><div class="phase-line split"></div></div>
+        <div class="steps-list">
+          <div class="step">
+            <div class="step-label">Step 1</div>
+            <div class="step-content">
+              <div class="step-desc">Original 8-element array</div>
+              <div class="arr-visual"><div class="box">12</div><div class="box">31</div><div class="box">25</div><div class="box">8</div><div class="box">32</div><div class="box">17</div><div class="box">40</div><div class="box">42</div></div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-label">Step 2</div>
+            <div class="step-content">
+              <div class="step-desc">Level 1 split: two halves</div>
+              <div class="arr-visual groups" style="margin-top:20px">
+                <div class="group" data-label="Left [12,31,25,8]"><div class="box split">12</div><div class="box split">31</div><div class="box split">25</div><div class="box split">8</div></div>
+                <div class="group" data-label="Right [32,17,40,42]"><div class="box split">32</div><div class="box split">17</div><div class="box split">40</div><div class="box split">42</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-label">Step 3</div>
+            <div class="step-content">
+              <div class="step-desc">Level 2 split: four pairs</div>
+              <div class="arr-visual groups" style="margin-top:20px">
+                <div class="group" data-label="[12,31]"><div class="box split">12</div><div class="box split">31</div></div>
+                <div class="group" data-label="[25,8]"><div class="box split">25</div><div class="box split">8</div></div>
+                <div class="group" data-label="[32,17]"><div class="box split">32</div><div class="box split">17</div></div>
+                <div class="group" data-label="[40,42]"><div class="box split">40</div><div class="box split">42</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-label">Step 4</div>
+            <div class="step-content">
+              <div class="step-desc">Level 3 split: all singles (log₂8 = 3 levels)</div>
+              <div class="arr-visual groups" style="margin-top:20px">
+                <div class="group" data-label="[12]"><div class="box split">12</div></div>
+                <div class="group" data-label="[31]"><div class="box split">31</div></div>
+                <div class="group" data-label="[25]"><div class="box split">25</div></div>
+                <div class="group" data-label="[8]"><div class="box split">8</div></div>
+                <div class="group" data-label="[32]"><div class="box split">32</div></div>
+                <div class="group" data-label="[17]"><div class="box split">17</div></div>
+                <div class="group" data-label="[40]"><div class="box split">40</div></div>
+                <div class="group" data-label="[42]"><div class="box split">42</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="phase-divider" style="margin-top:28px"><div class="phase-line merge"></div><div class="phase-label merge">— MERGE PHASE —</div><div class="phase-line merge"></div></div>
+        <div class="steps-list">
+          <div class="step">
+            <div class="step-label">Step 5</div>
+            <div class="step-content">
+              <div class="step-desc">Merge pairs: [12,31] [8,25] [17,32] [40,42]</div>
+              <div class="arr-visual groups" style="margin-top:20px">
+                <div class="group" data-label="[12,31]"><div class="box merge">12</div><div class="box merge">31</div></div>
+                <div class="group" data-label="[8,25]"><div class="box merge">8</div><div class="box merge">25</div></div>
+                <div class="group" data-label="[17,32]"><div class="box merge">17</div><div class="box merge">32</div></div>
+                <div class="group" data-label="[40,42]"><div class="box merge">40</div><div class="box merge">42</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-label">Step 6</div>
+            <div class="step-content">
+              <div class="step-desc">Merge quads: [8,12,25,31] and [17,32,40,42]</div>
+              <div class="arr-visual groups" style="margin-top:20px">
+                <div class="group" data-label="[8,12,25,31]"><div class="box merge">8</div><div class="box merge">12</div><div class="box merge">25</div><div class="box merge">31</div></div>
+                <div class="group" data-label="[17,32,40,42]"><div class="box merge">17</div><div class="box merge">32</div><div class="box merge">40</div><div class="box merge">42</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-label">Step 7</div>
+            <div class="step-content">
+              <div class="step-desc">Final merge of both halves → fully sorted!</div>
+              <div class="arr-visual"><div class="box sorted">8</div><div class="box sorted">12</div><div class="box sorted">17</div><div class="box sorted">25</div><div class="box sorted">31</div><div class="box sorted">32</div><div class="box sorted">40</div><div class="box sorted">42</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN LOGIC -->
+  <div class="section" id="logic">
+    <div class="section-header">
+      <div class="section-num">02</div>
+      <div class="section-title">Main Logic</div>
+      <div class="section-line"></div>
+    </div>
+
+    <div class="logic-grid">
+      <div class="logic-card">
+        <h3>Core Idea</h3>
+        <p>Merge Sort uses the <strong style="color:var(--accent)">Divide and Conquer</strong> strategy. It recursively breaks the array into halves until each subarray has only one element (which is trivially sorted), then merges them back together in the correct order.</p>
+      </div>
+      <div class="logic-card">
+        <h3>Two Core Functions</h3>
+        <ul>
+          <li><strong style="color:var(--accent)">mergeSort()</strong> — Splits the array recursively by finding the midpoint</li>
+          <li><strong style="color:var(--accent2)">merge()</strong> — Compares elements from two halves and places them in sorted order into a temp array</li>
+        </ul>
+      </div>
+      <div class="logic-card">
+        <h3>Why It's Efficient</h3>
+        <ul>
+          <li>Always splits into exactly 2 halves → log₂n levels</li>
+          <li>Each level does n comparisons in total</li>
+          <li>Total: n × log₂n = <strong style="color:var(--green)">O(n log n)</strong></li>
+          <li>Same performance on best, average, and worst case</li>
+        </ul>
+      </div>
+      <div class="logic-card">
+        <h3>Complexity</h3>
+        <table class="complexity-table">
+          <tr><th>Case</th><th>Time</th></tr>
+          <tr><td>Best</td><td>O(n log n)</td></tr>
+          <tr><td>Average</td><td>O(n log n)</td></tr>
+          <tr><td>Worst</td><td>O(n log n)</td></tr>
+          <tr><td>Space</td><td>O(n)</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <div style="background:var(--card); border:1px solid var(--border); padding:24px; border-radius:2px;">
+      <div style="font-family:'Space Mono',monospace; font-size:11px; color:var(--accent2); letter-spacing:2px; margin-bottom:16px;">PSEUDOCODE</div>
+      <pre class="pseudo">
+<span class="kw">function</span> <span class="fn">mergeSort</span>(arr, left, right):
+    <span class="kw">if</span> left &lt; right:
+        mid = left + (right - left) / <span class="num">2</span>
+        <span class="cm">// Recursively sort both halves</span>
+        <span class="fn">mergeSort</span>(arr, left, mid)
+        <span class="fn">mergeSort</span>(arr, mid + <span class="num">1</span>, right)
+        <span class="cm">// Merge the sorted halves</span>
+        <span class="fn">merge</span>(arr, left, mid, right)
+
+<span class="kw">function</span> <span class="fn">merge</span>(arr, left, mid, right):
+    <span class="cm">// Copy both halves into temp arrays L[] and R[]</span>
+    L[] = arr[left ... mid]
+    R[] = arr[mid+1 ... right]
+
+    i = <span class="num">0</span>, j = <span class="num">0</span>, k = left
+    <span class="kw">while</span> i &lt; len(L) <span class="kw">AND</span> j &lt; len(R):
+        <span class="kw">if</span> L[i] &lt;= R[j]:
+            arr[k++] = L[i++]   <span class="cm">// take from left</span>
+        <span class="kw">else</span>:
+            arr[k++] = R[j++]   <span class="cm">// take from right</span>
+
+    <span class="cm">// Copy remaining elements</span>
+    <span class="kw">while</span> i &lt; len(L): arr[k++] = L[i++]
+    <span class="kw">while</span> j &lt; len(R): arr[k++] = R[j++]
+      </pre>
+    </div>
+  </div>
+
+  <!-- CODES -->
+  <div class="section" id="codes">
+    <div class="section-header">
+      <div class="section-num">03</div>
+      <div class="section-title">C Implementations</div>
+      <div class="section-line"></div>
+    </div>
+
+    <div class="code-wrapper">
+      <div class="code-tabs">
+        <button class="tab-btn active" onclick="switchTab('recursive')">
+          Recursive <span class="badge orange">100,000 elements</span>
+        </button>
+        <button class="tab-btn" onclick="switchTab('iterative')">
+          Iterative <span class="badge green">100,000,000 elements</span>
+        </button>
+      </div>
+
+      <div class="code-block active" id="tab-recursive">
+        <button class="copy-btn" onclick="copyCode('recursive')">COPY</button>
+<pre><span class="c-pp">#include</span> <span class="c-str">&lt;stdio.h&gt;</span>
+<span class="c-pp">#include</span> <span class="c-str">&lt;stdlib.h&gt;</span>
+<span class="c-pp">#include</span> <span class="c-str">&lt;time.h&gt;</span>
+
+<span class="c-pp">#define</span> N <span class="c-num">100000</span>
+
+<span class="c-cm">/* Merge two sorted subarrays into one */</span>
+<span class="c-type">void</span> <span class="c-fn">merge</span>(<span class="c-type">int</span> arr[], <span class="c-type">int</span> left, <span class="c-type">int</span> mid, <span class="c-type">int</span> right) {
+    <span class="c-type">int</span> n1 = mid - left + <span class="c-num">1</span>;
+    <span class="c-type">int</span> n2 = right - mid;
+
+    <span class="c-type">int</span> L[n1], R[n2];
+
+    <span class="c-kw">for</span> (<span class="c-type">int</span> i = <span class="c-num">0</span>; i &lt; n1; i++) L[i] = arr[left + i];
+    <span class="c-kw">for</span> (<span class="c-type">int</span> j = <span class="c-num">0</span>; j &lt; n2; j++) R[j] = arr[mid + <span class="c-num">1</span> + j];
+
+    <span class="c-type">int</span> i = <span class="c-num">0</span>, j = <span class="c-num">0</span>, k = left;
+
+    <span class="c-kw">while</span> (i &lt; n1 &amp;&amp; j &lt; n2) {
+        <span class="c-kw">if</span> (L[i] &lt;= R[j]) arr[k++] = L[i++];
+        <span class="c-kw">else</span> arr[k++] = R[j++];
+    }
+
+    <span class="c-kw">while</span> (i &lt; n1) arr[k++] = L[i++];
+    <span class="c-kw">while</span> (j &lt; n2) arr[k++] = R[j++];
+}
+
+<span class="c-cm">/* Recursively divide and sort */</span>
+<span class="c-type">void</span> <span class="c-fn">mergeSort</span>(<span class="c-type">int</span> arr[], <span class="c-type">int</span> left, <span class="c-type">int</span> right) {
+    <span class="c-kw">if</span> (left &lt; right) {
+        <span class="c-type">int</span> mid = left + (right - left) / <span class="c-num">2</span>;
+        <span class="c-fn">mergeSort</span>(arr, left, mid);
+        <span class="c-fn">mergeSort</span>(arr, mid + <span class="c-num">1</span>, right);
+        <span class="c-fn">merge</span>(arr, left, mid, right);
+    }
+}
+
+<span class="c-type">int</span> <span class="c-fn">main</span>() {
+    <span class="c-fn">srand</span>(<span class="c-fn">time</span>(NULL));
+
+    <span class="c-type">int</span> *arr = (<span class="c-type">int</span> *)<span class="c-fn">malloc</span>(N * <span class="c-kw">sizeof</span>(<span class="c-type">int</span>));
+
+    <span class="c-fn">printf</span>(<span class="c-str">"Generating %d random elements...\n"</span>, N);
+    <span class="c-kw">for</span> (<span class="c-type">int</span> i = <span class="c-num">0</span>; i &lt; N; i++)
+        arr[i] = <span class="c-fn">rand</span>() % <span class="c-num">1000000</span>;
+
+    clock_t start = <span class="c-fn">clock</span>();
+    <span class="c-fn">mergeSort</span>(arr, <span class="c-num">0</span>, N - <span class="c-num">1</span>);
+    clock_t end = <span class="c-fn">clock</span>();
+
+    <span class="c-fn">printf</span>(<span class="c-str">"Sorting complete!\n"</span>);
+    <span class="c-fn">printf</span>(<span class="c-str">"First 10: "</span>);
+    <span class="c-kw">for</span> (<span class="c-type">int</span> i = <span class="c-num">0</span>; i &lt; <span class="c-num">10</span>; i++) <span class="c-fn">printf</span>(<span class="c-str">"%d "</span>, arr[i]);
+    <span class="c-fn">printf</span>(<span class="c-str">"\nLast 10:  "</span>);
+    <span class="c-kw">for</span> (<span class="c-type">int</span> i = N - <span class="c-num">10</span>; i &lt; N; i++) <span class="c-fn">printf</span>(<span class="c-str">"%d "</span>, arr[i]);
+    <span class="c-fn">printf</span>(<span class="c-str">"\nTime: %.4f seconds\n"</span>, (<span class="c-type">double</span>)(end - start) / CLOCKS_PER_SEC);
+
+    <span class="c-fn">free</span>(arr);
+    <span class="c-kw">return</span> <span class="c-num">0</span>;
+}</pre>
+      </div>
+
+      <div class="code-block" id="tab-iterative">
+        <button class="copy-btn" onclick="copyCode('iterative')">COPY</button>
+<pre><span class="c-pp">#include</span> <span class="c-str">&lt;stdio.h&gt;</span>
+<span class="c-pp">#include</span> <span class="c-str">&lt;stdlib.h&gt;</span>
+<span class="c-pp">#include</span> <span class="c-str">&lt;time.h&gt;</span>
+
+<span class="c-pp">#define</span> N <span class="c-num">100000000</span>
+
+<span class="c-cm">/* Merge step — uses heap malloc for large temp arrays */</span>
+<span class="c-type">void</span> <span class="c-fn">mergeIterative</span>(<span class="c-type">int</span> arr[], <span class="c-type">int</span> left, <span class="c-type">int</span> mid, <span class="c-type">int</span> right) {
+    <span class="c-type">int</span> n1 = mid - left + <span class="c-num">1</span>;
+    <span class="c-type">int</span> n2 = right - mid;
+
+    <span class="c-type">int</span> *L = (<span class="c-type">int</span> *)<span class="c-fn">malloc</span>(n1 * <span class="c-kw">sizeof</span>(<span class="c-type">int</span>));
+    <span class="c-type">int</span> *R = (<span class="c-type">int</span> *)<span class="c-fn">malloc</span>(n2 * <span class="c-kw">sizeof</span>(<span class="c-type">int</span>));
+
+    <span class="c-kw">for</span> (<span class="c-type">int</span> i = <span class="c-num">0</span>; i &lt; n1; i++) L[i] = arr[left + i];
+    <span class="c-kw">for</span> (<span class="c-type">int</span> j = <span class="c-num">0</span>; j &lt; n2; j++) R[j] = arr[mid + <span class="c-num">1</span> + j];
+
+    <span class="c-type">int</span> i = <span class="c-num">0</span>, j = <span class="c-num">0</span>, k = left;
+
+    <span class="c-kw">while</span> (i &lt; n1 &amp;&amp; j &lt; n2) {
+        <span class="c-kw">if</span> (L[i] &lt;= R[j]) arr[k++] = L[i++];
+        <span class="c-kw">else</span> arr[k++] = R[j++];
+    }
+
+    <span class="c-kw">while</span> (i &lt; n1) arr[k++] = L[i++];
+    <span class="c-kw">while</span> (j &lt; n2) arr[k++] = R[j++];
+
+    <span class="c-fn">free</span>(L); <span class="c-fn">free</span>(R);
+}
+
+<span class="c-cm">/* Bottom-up iterative — no recursion, no stack overflow */</span>
+<span class="c-type">void</span> <span class="c-fn">mergeSortIterative</span>(<span class="c-type">int</span> arr[], <span class="c-type">int</span> n) {
+    <span class="c-kw">for</span> (<span class="c-type">int</span> size = <span class="c-num">1</span>; size &lt; n; size *= <span class="c-num">2</span>) {
+        <span class="c-kw">for</span> (<span class="c-type">int</span> left = <span class="c-num">0</span>; left &lt; n - size; left += <span class="c-num">2</span> * size) {
+            <span class="c-type">int</span> mid = left + size - <span class="c-num">1</span>;
+            <span class="c-type">int</span> right = (left + <span class="c-num">2</span> * size - <span class="c-num">1</span> &lt; n - <span class="c-num">1</span>)
+                       ? left + <span class="c-num">2</span> * size - <span class="c-num">1</span> : n - <span class="c-num">1</span>;
+            <span class="c-fn">mergeIterative</span>(arr, left, mid, right);
+        }
+    }
+}
+
+<span class="c-type">int</span> <span class="c-fn">main</span>() {
+    <span class="c-fn">srand</span>(<span class="c-fn">time</span>(NULL));
+
+    <span class="c-fn">printf</span>(<span class="c-str">"Allocating memory for %d elements (~400MB)...\n"</span>, N);
+    <span class="c-type">int</span> *arr = (<span class="c-type">int</span> *)<span class="c-fn">malloc</span>((<span class="c-type">long long</span>)N * <span class="c-kw">sizeof</span>(<span class="c-type">int</span>));
+    <span class="c-kw">if</span> (!arr) {
+        <span class="c-fn">printf</span>(<span class="c-str">"Memory allocation failed!\n"</span>);
+        <span class="c-kw">return</span> <span class="c-num">1</span>;
+    }
+
+    <span class="c-fn">printf</span>(<span class="c-str">"Generating random elements...\n"</span>);
+    <span class="c-kw">for</span> (<span class="c-type">long long</span> i = <span class="c-num">0</span>; i &lt; N; i++)
+        arr[i] = <span class="c-fn">rand</span>() % <span class="c-num">1000000</span>;
+
+    <span class="c-fn">printf</span>(<span class="c-str">"Sorting started...\n"</span>);
+    clock_t start = <span class="c-fn">clock</span>();
+    <span class="c-fn">mergeSortIterative</span>(arr, N);
+    clock_t end = <span class="c-fn">clock</span>();
+
+    <span class="c-fn">printf</span>(<span class="c-str">"Sorting complete!\n"</span>);
+    <span class="c-fn">printf</span>(<span class="c-str">"First 10: "</span>);
+    <span class="c-kw">for</span> (<span class="c-type">int</span> i = <span class="c-num">0</span>; i &lt; <span class="c-num">10</span>; i++) <span class="c-fn">printf</span>(<span class="c-str">"%d "</span>, arr[i]);
+    <span class="c-fn">printf</span>(<span class="c-str">"\nLast 10:  "</span>);
+    <span class="c-kw">for</span> (<span class="c-type">long long</span> i = N - <span class="c-num">10</span>; i &lt; N; i++) <span class="c-fn">printf</span>(<span class="c-str">"%d "</span>, arr[i]);
+    <span class="c-fn">printf</span>(<span class="c-str">"\nTime: %.4f seconds\n"</span>, (<span class="c-type">double</span>)(end - start) / CLOCKS_PER_SEC);
+
+    <span class="c-fn">free</span>(arr);
+    <span class="c-kw">return</span> <span class="c-num">0</span>;
+}</pre>
+      </div>
+    </div>
+
+    <!-- COMPARISON TABLE -->
+    <table class="compare-table" style="margin-top:32px">
+      <tr>
+        <th>Feature</th>
+        <th>Recursive</th>
+        <th>Iterative (Bottom-Up)</th>
+      </tr>
+      <tr><td>Approach</td><td>Top-down (divide first)</td><td>Bottom-up (merge first)</td></tr>
+      <tr><td>Array Size</td><td>100,000 elements</td><td>100,000,000 elements</td></tr>
+      <tr><td>Memory</td><td>~400 KB (stack)</td><td>~400 MB (heap)</td></tr>
+      <tr><td>Temp Arrays</td><td>VLA on stack</td><td>malloc/free per call</td></tr>
+      <tr><td>Stack Overflow Risk</td><td>Low (for 100K)</td><td>None (no recursion)</td></tr>
+      <tr><td>Time Complexity</td><td>O(n log n)</td><td>O(n log n)</td></tr>
+      <tr><td>Best For</td><td>Learning, explanation</td><td>Production, large data</td></tr>
+    </table>
+  </div>
+
+</div>
+
+<div class="footer">MERGE SORT — DIVIDE &amp; CONQUER // O(n log n)</div>
+
+<script>
+  function toggleEx(id) {
+    const card = document.getElementById(id);
+    card.classList.toggle('open');
+  }
+
+  function switchTab(tab) {
+    document.querySelectorAll('.tab-btn').forEach((b, i) => {
+      b.classList.toggle('active', (i === 0 && tab === 'recursive') || (i === 1 && tab === 'iterative'));
+    });
+    document.getElementById('tab-recursive').classList.toggle('active', tab === 'recursive');
+    document.getElementById('tab-iterative').classList.toggle('active', tab === 'iterative');
+  }
+
+  function copyCode(tab) {
+    const codes = {
+      recursive: `#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+
+#define N 100000
+
+void merge(int arr[], int left, int mid, int right) {
+    int n1 = mid - left + 1;
+    int n2 = right - mid;
+    int L[n1], R[n2];
+    for (int i = 0; i < n1; i++) L[i] = arr[left + i];
+    for (int j = 0; j < n2; j++) R[j] = arr[mid + 1 + j];
+    int i = 0, j = 0, k = left;
+    while (i < n1 && j < n2) {
+        if (L[i] <= R[j]) arr[k++] = L[i++];
+        else arr[k++] = R[j++];
+    }
+    while (i < n1) arr[k++] = L[i++];
+    while (j < n2) arr[k++] = R[j++];
+}
+
+void mergeSort(int arr[], int left, int right) {
+    if (left < right) {
+        int mid = left + (right - left) / 2;
+        mergeSort(arr, left, mid);
+        mergeSort(arr, mid + 1, right);
+        merge(arr, left, mid, right);
+    }
+}
+
+int main() {
+    srand(time(NULL));
+    int *arr = (int *)malloc(N * sizeof(int));
+    printf("Generating %d random elements...\\n", N);
+    for (int i = 0; i < N; i++) arr[i] = rand() % 1000000;
+    clock_t start = clock();
+    mergeSort(arr, 0, N - 1);
+    clock_t end = clock();
+    printf("Sorting complete!\\n");
+    printf("First 10: ");
+    for (int i = 0; i < 10; i++) printf("%d ", arr[i]);
+    printf("\\nLast 10:  ");
+    for (int i = N - 10; i < N; i++) printf("%d ", arr[i]);
+    printf("\\nTime: %.4f seconds\\n", (double)(end - start) / CLOCKS_PER_SEC);
+    free(arr);
+    return 0;
+}`,
+      iterative: `#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+
+#define N 100000000
+
+void mergeIterative(int arr[], int left, int mid, int right) {
+    int n1 = mid - left + 1;
+    int n2 = right - mid;
+    int *L = (int *)malloc(n1 * sizeof(int));
+    int *R = (int *)malloc(n2 * sizeof(int));
+    for (int i = 0; i < n1; i++) L[i] = arr[left + i];
+    for (int j = 0; j < n2; j++) R[j] = arr[mid + 1 + j];
+    int i = 0, j = 0, k = left;
+    while (i < n1 && j < n2) {
+        if (L[i] <= R[j]) arr[k++] = L[i++];
+        else arr[k++] = R[j++];
+    }
+    while (i < n1) arr[k++] = L[i++];
+    while (j < n2) arr[k++] = R[j++];
+    free(L); free(R);
+}
+
+void mergeSortIterative(int arr[], int n) {
+    for (int size = 1; size < n; size *= 2) {
+        for (int left = 0; left < n - size; left += 2 * size) {
+            int mid = left + size - 1;
+            int right = (left + 2 * size - 1 < n - 1) ? left + 2 * size - 1 : n - 1;
+            mergeIterative(arr, left, mid, right);
+        }
+    }
+}
+
+int main() {
+    srand(time(NULL));
+    printf("Allocating memory for %d elements (~400MB)...\\n", N);
+    int *arr = (int *)malloc((long long)N * sizeof(int));
+    if (!arr) { printf("Memory allocation failed!\\n"); return 1; }
+    printf("Generating random elements...\\n");
+    for (long long i = 0; i < N; i++) arr[i] = rand() % 1000000;
+    printf("Sorting started...\\n");
+    clock_t start = clock();
+    mergeSortIterative(arr, N);
+    clock_t end = clock();
+    printf("Sorting complete!\\n");
+    printf("First 10: ");
+    for (int i = 0; i < 10; i++) printf("%d ", arr[i]);
+    printf("\\nLast 10:  ");
+    for (long long i = N - 10; i < N; i++) printf("%d ", arr[i]);
+    printf("\\nTime: %.4f seconds\\n", (double)(end - start) / CLOCKS_PER_SEC);
+    free(arr);
+    return 0;
+}`
+    };
+    navigator.clipboard.writeText(codes[tab]).then(() => {
+      const btn = document.querySelector(`#tab-${tab} .copy-btn`);
+      btn.textContent = 'COPIED!';
+      btn.style.color = 'var(--green)';
+      btn.style.borderColor = 'var(--green)';
+      setTimeout(() => { btn.textContent = 'COPY'; btn.style.color = ''; btn.style.borderColor = ''; }, 2000);
+    });
+  }
+
+  // Scroll reveal
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+  }, { threshold: 0.1 });
+
+  document.querySelectorAll('.example-card').forEach(c => observer.observe(c));
+</script>
+</body>
+</html>
